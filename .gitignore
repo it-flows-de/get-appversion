@@ -1,0 +1,4 @@
+*.config
+*.secrets
+last-successful
+state.json

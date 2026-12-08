@@ -1,0 +1,113 @@
+#===============================================================================
+# get-appversion.config - configuration for get-appversion.sh
+# Setup:  cp get-appversion.config.example get-appversion.config, edit with vi,
+#         chmod 660.
+# Syntax: sourced by bash (it is code): KEY="value", no spaces around the "=".
+#         ${SCRIPT_DIR} and ${SCRIPT_NAME} can be used in values.
+# No secrets here: this script needs none (it only reads public downloads).
+#===============================================================================
+
+# Config format version. Must match the script, otherwise it aborts (exit code 3).
+# Do not change by hand; adjust it only after following the release notes.
+CONFIG_VERSION="1"
+
+#===============================================================================
+# 1. REQUIRED - set these for every project
+#===============================================================================
+
+# OUTPUT_DIR: directory the results are published to (latest.json and one
+#   <app>.txt per app). Must exist and be writable for the executing user, and
+#   must be served by your web server. Format: absolute path.
+#   Example: OUTPUT_DIR="/var/www/downloads"
+OUTPUT_DIR="/var/www/downloads"
+
+# Per-app settings (APP_URL, APP_MAJOR, APP_SIGNER, APP_VERSION_FIELD) are bash
+# associative arrays that the script declares for you: assign them with
+# APP_URL["name"]="value", the name must be one of the entries in APPS.
+
+# APPS: names of the apps to check. Format: bash array of lowercase names made of
+#   a-z, 0-9, "-" and "_". The name becomes the key in latest.json and the file
+#   name <name>.txt.
+#   Example for two apps: APPS=("teamviewer" "otherapp")
+APPS=("teamviewer")
+
+# APP_URL: download URL of the official installer for each app. The script reads
+#   the version from the downloaded file, so use the URL of the file that always
+#   contains the newest release. Format: https URL, one line per app.
+APP_URL["teamviewer"]="https://download.teamviewer.com/download/version_15x/TeamViewer_Host_Setup.exe"
+
+#===============================================================================
+# 2. OPTIONAL - empty or not set means "not used"
+#===============================================================================
+
+# APP_MAJOR: expected major version of an app. A download whose version starts
+#   with another major version is rejected (protects against wrong or hijacked
+#   files). Format: number. Example: APP_MAJOR["teamviewer"]="15"
+APP_MAJOR["teamviewer"]="15"
+
+# APP_SIGNER: text that must appear in the signer certificate of the installer.
+#   The signature is verified with osslsigncode (package osslsigncode must be
+#   installed). Format: text, e.g. the publisher name. Leave unset to skip the
+#   signature check. Example: APP_SIGNER["teamviewer"]="TeamViewer"
+# APP_SIGNER["teamviewer"]=""
+
+# APP_VERSION_FIELD: exiftool tag to read the version from, for one app, if it
+#   differs from VERSION_FIELD below. Example: APP_VERSION_FIELD["otherapp"]="FileVersion"
+# APP_VERSION_FIELD["otherapp"]=""
+
+# USER_AGENT: User-Agent header sent to the download servers. Empty means the
+#   curl default. Some servers refuse the curl default.
+#   Example: USER_AGENT="Mozilla/5.0 (X11; Linux x86_64)"
+USER_AGENT=""
+
+#===============================================================================
+# 3. DEFAULTS - change only in individual cases
+# The values below are the defaults defined in the script rules.
+#===============================================================================
+
+# VERSION_FIELD: exiftool tag the version is read from. Values: ProductVersion,
+#   FileVersion (depends on what the installer contains; check with
+#   "exiftool <installer>"). Default: ProductVersion
+VERSION_FIELD="ProductVersion"
+
+# JSON_NAME: file name of the combined result in OUTPUT_DIR. Default: latest.json
+JSON_NAME="latest.json"
+
+# WRITE_TXT: also write <app>.txt (only the version number) per app.
+#   Values: yes | no. Default: yes
+WRITE_TXT="yes"
+
+# OUTPUT_MODE: file permissions of the published files. Must allow the web
+#   server to read them. Format: octal. Default: 644
+OUTPUT_MODE="644"
+
+# HEAD_TIMEOUT: seconds for the header request. Default: 30
+HEAD_TIMEOUT="30"
+
+# DOWNLOAD_TIMEOUT: seconds for one installer download. Default: 600
+DOWNLOAD_TIMEOUT="600"
+
+# MAX_DOWNLOAD_MB: maximum size of an installer download in MB. Default: 500
+MAX_DOWNLOAD_MB="500"
+
+# CA_BUNDLE: CA certificates for the signature check (only used with APP_SIGNER).
+#   Default: /etc/ssl/certs/ca-certificates.crt
+CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
+
+# --- Paths: defaults from the script rules, override only if a system needs
+# --- something different.
+
+# State file (private working data: versions, first-seen time, source headers).
+# Not published. Deleting it only restarts the first-seen time of each app.
+STATE_FILE="${SCRIPT_DIR}/state.json"
+
+# Log file. Rotation is done by logrotate (/etc/logrotate.d/get-appversion).
+# The directory must exist and be writable for the executing user.
+LOG_FILE="/var/log/${SCRIPT_NAME}/${SCRIPT_NAME}.log"
+
+# Marker file, written only after a fully successful run (not on --dry-run).
+# Monitored by n-sight: an alarm is raised when the file gets too old.
+MARKER_FILE="${SCRIPT_DIR}/last-successful"
+
+# Lock file to prevent parallel runs.
+LOCK_FILE="/run/lock/${SCRIPT_NAME}.lock"
